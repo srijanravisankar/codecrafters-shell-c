@@ -6,13 +6,15 @@ int main(int argc, char *argv[]) {
   // Flush after every printf
   setbuf(stdout, NULL);
 
-  printf("$ ");
+  while (true) {
+    printf("$ ");
+    
+    char input[1024];
+    fgets(input, sizeof(input), stdin);
+    input[strcspn(input, "\r\n")] = '\0';
   
-  char input[1024];
-  fgets(input, sizeof(input), stdin);
-  input[strcspn(input, "\n")] = '\0';
-
-  printf("%s: command not found", input);
+    printf("%s: command not found\n", input);
+  }
 
   return 0;
 }
