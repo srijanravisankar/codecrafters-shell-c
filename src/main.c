@@ -2,7 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <stdbool.h>
+#include <unistd.h>
+
 
 bool isBuiltin(char *arg) {
     const char *validBuiltins[] = {"cd", "pwd", "echo", "exit", "type"};
@@ -28,7 +29,9 @@ bool inEnvVar(char *arg, char *execFilePath) {
         snprintf(execFilePath, 1024, "%s/%s", dir, arg);
 
         struct stat fileInfo;
-        if (stat(execFilePath, &fileInfo) == 0 && !S_ISDIR(fileInfo.st_mode)) {
+        if (stat(execFilePath, &fileInfo) == 0 && 
+            S_ISDIR(fileInfo.st_mode) == 0 &&
+            access(execFilePath, X_OK) == 0) {
             free(dirs);
             return true;
         }
