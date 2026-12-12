@@ -1,19 +1,44 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <stdbool.h>
 
-void checkType(char *command) {
+bool isBuiltin(char *arg) {
     const char *validBuiltins[] = {"cd", "pwd", "echo", "exit", "type"};
     size_t builtinsCount = sizeof(validBuiltins) / sizeof(validBuiltins[0]);
 
     for (size_t i = 0; i < builtinsCount; i++) {
-        if (strcmp(command, validBuiltins[i]) == 0) {
-            printf("%s is a shell builtin\n", command);
-            return;
+        if (strcmp(arg, validBuiltins[i]) == 0) {
+            return true;
         }
     }
 
-    printf("%s: not found\n", command);
+    return false;
+}
+
+bool inEnvVar(char *arg, char *execFilePath) {
+    const char *pathEnv = getenv("PATH");
+    if (!pathEnv) return false;
+
+    char *dirs = strdup(pathEnv);
+    char *dir = strtok(dirs, ":");
+
+    while (dir != NULL) {
+        snprintf(execFilePath, 1024, "%s/%s", dir, arg);
+
+        struct stat fileInfo;
+        if (stat(execFilePath, &fileInfo) == 0 && !S_ISDIR(fileInfo.st_mode)) {
+            free(dirs);
+            return true;
+        }
+
+        dir = strtok(NULL, ":");
+    }
+
+    free(dirs);
+
+    return false;
 }
 
 int main(int argc, char *argv[]) {
@@ -24,17 +49,30 @@ int main(int argc, char *argv[]) {
         printf("$ ");
 
         char input[1024];
-        fgets(input, sizeof(input), stdin);
+        if (fgets(input, sizeof(input), stdin) == NULL) break;
         input[strcspn(input, "\r\n")] = '\0';
 
-        if (strcmp(input, "exit") == 0) {
+        char *cmd = strtok(input, " ");
+        if (cmd == NULL) continue;
+        char *arg = strtok(NULL, "");
+
+        if (strcmp(cmd, "exit") == 0) {
             break;
-        } else if (strncmp(input, "echo ", 5) == 0) {
-            printf("%s\n", input + 5);
-        } else if (strncmp(input, "type ", 5) == 0) {
-            checkType(input + 5);
+        } else if (strcmp(cmd, "echo") == 0) {
+            printf("%s\n", arg ? arg : "");
+        } else if (strcmp(cmd, "type") == 0) {
+            if (arg == NULL) continue;
+            char execFilePath[1024];
+
+            if (isBuiltin(arg)) {
+                printf("%s is a shell builtin\n", arg);
+            } else if (inEnvVar(arg, execFilePath)) {
+                printf("%s is %s\n", arg, execFilePath);
+            } else {
+                printf("%s: not found\n", arg);
+            }
         } else {
-            printf("%s: command not found\n", input);
+            printf("%s: command not found\n", cmd);
         }
     }
 
